@@ -1,72 +1,229 @@
+
 <!DOCTYPE html>
 <html lang="mg">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+
   <meta name="theme-color" content="#f7f2eb">
   <meta name="description" content="Crecent & Tantely — fandaminana ny tokantrano sy ny fiainana miaraka.">
+
   <title>Crecent & Tantely</title>
+
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./images/icon-192.png">
   <link rel="stylesheet" href="./style.css">
 </head>
+
 <body>
+
+  <!-- TOPBAR -->
   <header class="topbar">
-    <button class="icon-btn" id="menuBtn" aria-label="Sokafy ny menu">☰</button>
+
     <a class="brand" href="#" id="homeLink">
-      <img src="./images/icon-192.png" alt="" class="brand-logo">
-      <span><strong>Crecent & Tantely</strong><small>Our Home, Our Happiness</small></span>
+
+      <img
+        src="./images/icon-192.png"
+        alt=""
+        class="brand-logo"
+      >
+
+      <span>
+        <strong>Crecent & Tantely</strong>
+        <small>Our Home, Our Happiness</small>
+      </span>
+
     </a>
-    <button class="icon-btn" id="themeBtn" aria-label="Hanova endrika">☾</button>
+
+    <button
+      class="icon-btn"
+      id="themeBtn"
+      aria-label="Hanova endrika"
+    >☾</button>
+
   </header>
 
-  <aside class="sidebar" id="sidebar">
-    <div class="side-heading">NY TOERANTSIKA</div>
-    <button class="nav-item active" data-page="home">🏡 <span>Fandraisana</span></button>
-    <button class="nav-item" data-page="planning">📅 <span>Planning</span></button>
-    <button class="nav-item" data-page="tasks">🧹 <span>Tâches</span></button>
-    <button class="nav-item" data-page="budget">💰 <span>Budget</span></button>
-    <button class="nav-item" data-page="courses">🛒 <span>Courses</span></button>
-    <button class="nav-item" data-page="meals">🍲 <span>Repas</span></button>
-    <button class="nav-item" data-page="learning">📚 <span>Fianarampianakaviana</span></button>
-    <button class="nav-item" data-page="couple">❤️ <span>Espace Couple</span></button>
-    <button class="nav-item" data-page="accounts">👤 <span>Comptes & données</span></button>
-    <div class="side-note">Namboarina am-pitiavana 🤍</div>
-  </aside>
-  <div class="scrim" id="scrim"></div>
-
+  <!-- MAIN CONTENT -->
   <main class="main" id="main">
+
     <section class="welcome-card">
+
       <div>
         <p class="eyebrow">TONGASOA AO AN-TRANO</p>
-        <h1>Andao handamina ny fiainantsika miaraka ❤️</h1>
-        <p class="muted">Dingana kely isan’andro, fiainana milamina kokoa.</p>
+
+        <h1>
+          Andao handamina ny fiainantsika miaraka ❤️
+        </h1>
+
+        <p class="muted">
+          Dingana kely isan’andro, fiainana milamina kokoa.
+        </p>
       </div>
-      <div class="welcome-date"><span>ANDROANY</span><strong id="todayDate">—</strong></div>
+
+      <div class="welcome-date">
+        <span>ANDROANY</span>
+        <strong id="todayDate">—</strong>
+      </div>
+
     </section>
+
     <section class="stats-grid" id="statsGrid"></section>
+
     <section class="section-block">
-      <div class="section-title"><div><p class="eyebrow">NY TOERANTSIKA</p><h2>Inona no halamina androany?</h2></div></div>
-      <div class="dashboard-grid" id="dashboardGrid"></div>
-    </section>
-    <section class="section-block">
-      <div class="section-title"><div><p class="eyebrow">FAMINTINANA</p><h2>Asa sy fandaminana akaiky</h2></div></div>
-      <div class="two-col">
-        <article class="panel"><h3>✅ Asa mbola miandry</h3><div id="homeTasks" class="empty-state">Tsy mbola misy asa voasoratra.</div></article>
-        <article class="panel"><h3>📅 Fandaharana manaraka</h3><div id="homePlans" class="empty-state">Tsy mbola misy fandaharana.</div></article>
+
+      <div class="section-title">
+        <div>
+          <p class="eyebrow">NY TOERANTSIKA</p>
+          <h2>Inona no halamina androany?</h2>
+        </div>
       </div>
+
+      <div class="dashboard-grid" id="dashboardGrid"></div>
+
     </section>
-    <footer>Crecent & Tantely <span>•</span> Fait avec ❤️ pour notre foyer</footer>
+
+    <section class="section-block">
+
+      <div class="section-title">
+        <div>
+          <p class="eyebrow">FAMINTINANA</p>
+          <h2>Asa sy fandaminana akaiky</h2>
+        </div>
+      </div>
+
+      <div class="two-col">
+
+        <article class="panel">
+          <h3>✅ Asa mbola miandry</h3>
+
+          <div id="homeTasks" class="empty-state">
+            Tsy mbola misy asa voasoratra.
+          </div>
+        </article>
+
+        <article class="panel">
+          <h3>📅 Fandaharana manaraka</h3>
+
+          <div id="homePlans" class="empty-state">
+            Tsy mbola misy fandaharana.
+          </div>
+        </article>
+
+      </div>
+
+    </section>
+
+    <footer>
+      Crecent & Tantely
+      <span>•</span>
+      Fait avec ❤️ pour notre foyer
+    </footer>
+
   </main>
 
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="bottom-nav" aria-label="Sokajy">
+
+    <button class="nav-item active" data-page="home">
+      <span class="nav-icon">🏡</span>
+      <span>Accueil</span>
+    </button>
+
+    <button class="nav-item" data-page="calendar">
+      <span class="nav-icon">🗓️</span>
+      <span>Calendar</span>
+    </button>
+
+    <button class="nav-item" data-page="planning">
+      <span class="nav-icon">📅</span>
+      <span>Planning</span>
+    </button>
+
+    <button class="nav-item" data-page="tasks">
+      <span class="nav-icon">🧹</span>
+      <span>Tâches</span>
+    </button>
+
+    <button class="nav-item" data-page="budget">
+      <span class="nav-icon">💰</span>
+      <span>Budget</span>
+    </button>
+
+    <button class="nav-item" data-page="courses">
+      <span class="nav-icon">🛒</span>
+      <span>Courses</span>
+    </button>
+
+    <button class="nav-item" data-page="meals">
+      <span class="nav-icon">🍲</span>
+      <span>Repas</span>
+    </button>
+
+    <button class="nav-item" data-page="learning">
+      <span class="nav-icon">📚</span>
+      <span>Fianarana</span>
+    </button>
+
+    <button class="nav-item" data-page="couple">
+      <span class="nav-icon">❤️</span>
+      <span>Couple</span>
+    </button>
+
+    <button class="nav-item" data-page="accounts">
+      <span class="nav-icon">👤</span>
+      <span>Comptes</span>
+    </button>
+
+  </nav>
+
+  <!-- ADD / EDIT DIALOG -->
   <dialog id="itemDialog">
+
     <form method="dialog" id="itemForm">
-      <div class="dialog-head"><h2 id="dialogTitle">Ajouter</h2><button class="icon-btn" value="cancel" aria-label="Fermer">✕</button></div>
+
+      <div class="dialog-head">
+
+        <h2 id="dialogTitle">Ajouter</h2>
+
+        <button
+          class="icon-btn"
+          value="cancel"
+          aria-label="Fermer"
+        >✕</button>
+
+      </div>
+
       <div id="dialogFields"></div>
-      <div class="dialog-actions"><button class="btn btn-light" value="cancel">Hanafoana</button><button class="btn btn-primary" id="saveItemBtn" value="default">Tehirizo</button></div>
+
+      <div class="dialog-actions">
+
+        <button class="btn btn-light" value="cancel">
+          Hanafoana
+        </button>
+
+        <button
+          class="btn btn-primary"
+          id="saveItemBtn"
+          value="default"
+        >
+          Tehirizo
+        </button>
+
+      </div>
+
     </form>
+
   </dialog>
-  <div class="toast" id="toast" role="status"></div>
-  <script type="module" src="app.js"></script>
+
+  <!-- TOAST -->
+  <div
+    class="toast"
+    id="toast"
+    role="status"
+  ></div>
+
+  <!-- JAVASCRIPT -->
+  <script type="module" src="./app.js"></script>
+
 </body>
 </html>
