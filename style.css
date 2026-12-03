@@ -1385,3 +1385,173 @@ footer {
     width: 100%;
   }
 }
+
+/* =====================================
+   CRECENT & TANTELY - AUTHENTICATION
+===================================== */
+
+[hidden] {
+  display: none !important;
+}
+
+.auth-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background:
+    radial-gradient(circle at top left, #f0e2d4, transparent 45%),
+    var(--bg, #f7f2eb);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 32px 24px;
+  background: var(--surface, #fffdf9);
+  border: 1px solid var(--line, #eadfd4);
+  border-radius: 24px;
+  box-shadow: 0 16px 45px rgba(80, 55, 40, 0.10);
+  text-align: center;
+}
+
+.auth-logo {
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 18px;
+  padding: 8px;
+  border-radius: 22px;
+  background: #f0e8de;
+}
+
+.auth-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.auth-card h1 {
+  margin: 8px 0;
+  font-family: "Playfair Display", serif;
+  font-size: 28px;
+  color: var(--text, #3e3530);
+}
+
+.auth-card > .muted {
+  margin: 12px 0 24px;
+  line-height: 1.6;
+}
+
+.auth-btn {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  border-radius: 13px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.auth-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 22px 0;
+  color: var(--muted, #82766e);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line, #eadfd4);
+}
+
+#googleLoginBtn span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 25px;
+  height: 25px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: white;
+  color: #4285f4;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+#phoneLoginForm,
+#smsCodeForm {
+  text-align: left;
+}
+
+#phoneLoginForm label,
+#smsCodeForm label {
+  display: block;
+  margin: 12px 0 7px;
+  color: var(--text, #3e3530);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#phoneLoginForm input,
+#smsCodeForm input {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid var(--line, #eadfd4);
+  border-radius: 12px;
+  background: var(--surface, #fffdf9);
+  color: var(--text, #3e3530);
+  font: inherit;
+  outline: none;
+}
+
+#phoneLoginForm input:focus,
+#smsCodeForm input:focus {
+  border-color: var(--primary, #9b6b58);
+  box-shadow: 0 0 0 3px rgba(155, 107, 88, 0.12);
+}
+
+.auth-message {
+  min-height: 22px;
+  margin: 16px 0 0;
+  color: var(--primary-dark, #79503f);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.auth-footer {
+  margin: 24px 0 0;
+  color: var(--muted, #82766e);
+  font-size: 12px;
+}
+
+#recaptcha-container {
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
+  overflow: hidden;
+}
+
+@media (max-width: 420px) {
+  .auth-card {
+    padding: 26px 18px;
+  }
+
+  .auth-card h1 {
+    font-size: 25px;
+  }
+}

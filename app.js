@@ -69,6 +69,8 @@ let cloudReady = false;
 let cloudUnsubscribe = null;
 let saveTimer = null;
 let applyingCloudData = false;
+let authConnectionId = 0;
+let userProfile = null;
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -214,6 +216,149 @@ function scheduleCloudSave() {
 }
 
 async function connectCloud(user) {
+  const connectionId = ++authConnectionId;
+
+  if (cloudUnsubscribe) {
+    cloudUnsubscribe();
+    cloudUnsubscribe = null;
+  }
+
+  clearTimeout(saveTimer);
+
+  currentUser = user;
+  cloudReady = false;
+  userProfile = null;
+
+  if (!user) {
+    toast("Tsy mbola tafiditra ny kaonty. Mode local.");
+    render();
+    return;
+  }
+
+  try {
+    // PROFIL AN'NY MPAMPIASA
+    const profileRef = doc(db, COLLECTION, user.uid);
+    const profileSnapshot = await getDoc(profileRef);
+
+    if (connectionId !== authConnectionId) return;
+
+    const profileData = {
+      uid: user.uid,
+      displayName: user.displayName || "",
+      email: user.email || "",
+      photoURL: user.photoURL || "",
+      phoneNumber: user.phoneNumber || "",
+      providers: (user.providerData || []).map(
+        provider => provider.providerId
+      ),
+      lastLoginAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    };
+
+    if (!profileSnapshot.exists()) {
+      profileData.createdAt = serverTimestamp();
+    }
+
+    await setDoc(profileRef, profileData, { merge: true });
+
+    if (connectionId !== authConnectionId) return;
+
+    userProfile = {
+      ...profileData,
+      uid: user.uid,
+      displayName: user.displayName || "",
+      email: user.email || "",
+      photoURL: user.photoURL || "",
+      phoneNumber: user.phoneNumber || "",
+      providers: (user.providerData || []).map(
+        provider => provider.providerId
+      )
+    };
+
+    // ANGONA ANATY APP
+    const ref = doc(
+      db,
+      COLLECTION,
+      user.uid,
+      "appData",
+      DOCUMENT
+    );
+
+    const snapshot = await getDoc(ref);
+
+    if (connectionId !== authConnectionId) return;
+
+    if (snapshot.exists()) {
+      const cloudData = snapshot.data().data || {};
+
+      applyingCloudData = true;
+
+      data = { ...emptyData, ...cloudData };
+      data.budgetLimits ||= [];
+      data.savingsGoals ||= [];
+
+      localStorage.setItem(STORE_KEY, JSON.stringify(data));
+
+      applyingCloudData = false;
+    } else {
+      await setDoc(ref, {
+        data,
+        updatedAt: serverTimestamp()
+      });
+    }
+
+    if (connectionId !== authConnectionId) return;
+
+    cloudReady = true;
+
+    applyTheme();
+    render();
+
+    toast("Firebase mifandray soa aman-tsara ❤️");
+
+    cloudUnsubscribe = onSnapshot(
+      ref,
+      snapshot => {
+        if (connectionId !== authConnectionId) return;
+        if (!snapshot.exists()) return;
+
+        const cloudData = snapshot.data().data;
+        if (!cloudData) return;
+
+        applyingCloudData = true;
+
+        data = { ...emptyData, ...cloudData };
+        data.budgetLimits ||= [];
+        data.savingsGoals ||= [];
+
+        try {
+          localStorage.setItem(STORE_KEY, JSON.stringify(data));
+        } catch (error) {
+          console.warn("Local storage:", error);
+        }
+
+        applyingCloudData = false;
+
+        applyTheme();
+        render();
+      },
+      error => {
+        console.error("Cloud listener:", error);
+        toast("Nisy olana tamin'ny synchronisation.");
+      }
+    );
+
+  } catch (error) {
+    applyingCloudData = false;
+
+    console.error("Firebase connection:", error);
+
+    if (connectionId !== authConnectionId) return;
+
+    toast("Tsy afaka mifandray amin'ny Firebase.");
+    render();
+  }
+} {
   if (cloudUnsubscribe) {
     cloudUnsubscribe();
     cloudUnsubscribe = null;
@@ -1740,6 +1885,11 @@ function renderCouple(el) {
 // ==============================
 
 function renderAccounts(el) {
+  const providerNames = {
+  "google.com": "Google",
+  "phone": "Téléphone",
+  "password": "Email / Mot de passe"
+};
   el.innerHTML = `
     <div class="two-col">
       <article class="panel">
