@@ -16,6 +16,7 @@ import {
 const STORE_KEY = "crecent-tantely-data-v1";
 const COLLECTION = "users";
 const DOCUMENT = "main";
+const SHARED_COLLECTION = "sharedSpaces";
 
 const emptyData = {
   plans: [],
@@ -184,7 +185,7 @@ function saveData() {
 }
 
 // ==============================
-// FIREBASE
+// FIREBASE SHARED SPACE
 // ==============================
 
 function scheduleCloudSave() {
@@ -193,24 +194,30 @@ function scheduleCloudSave() {
   saveTimer = setTimeout(async () => {
     if (!currentUser || !cloudReady) return;
 
+    const user = currentUser;
+
     try {
-      const ref = doc(
+      const sharedRef = doc(
         db,
-        COLLECTION,
-        currentUser.uid,
-        "appData",
-        DOCUMENT
+        SHARED_COLLECTION,
+        user.uid
       );
 
-      await setDoc(ref, {
+      await setDoc(sharedRef, {
         data: data,
         updatedAt: serverTimestamp()
+      }, {
+        merge: true
       });
 
-      console.log("Firebase: données synchronisées.");
+      console.log("Shared Space: données synchronisées.");
+
     } catch (error) {
-      console.error("Firebase save:", error);
-      toast("Tsy tafiditra ao amin'ny Cloud. Jereo ny connexion.");
+      console.error("Shared Space save:", error);
+
+      toast(
+        "Tsy tafiditra ao amin'ny Cloud. Jereo ny connexion."
+      );
     }
   }, 700);
 }
@@ -229,15 +236,22 @@ async function connectCloud(user) {
   cloudReady = false;
   userProfile = null;
 
+  render();
+
   if (!user) {
     toast("Tsy mbola tafiditra ny kaonty. Mode local.");
-    render();
     return;
   }
 
   try {
-    // PROFIL AN'NY MPAMPIASA
-    const profileRef = doc(db, COLLECTION, user.uid);
+    // 1. PROFIL AN'NY MPAMPIASA
+
+    const profileRef = doc(
+      db,
+      COLLECTION,
+      user.uid
+    );
+
     const profileSnapshot = await getDoc(profileRef);
 
     if (connectionId !== authConnectionId) return;
@@ -248,9 +262,11 @@ async function connectCloud(user) {
       email: user.email || "",
       photoURL: user.photoURL || "",
       phoneNumber: user.phoneNumber || "",
+
       providers: (user.providerData || []).map(
         provider => provider.providerId
       ),
+
       lastLoginAt: serverTimestamp(),
       updatedAt: serverTimestamp()
     };
@@ -259,7 +275,11 @@ async function connectCloud(user) {
       profileData.createdAt = serverTimestamp();
     }
 
-    await setDoc(profileRef, profileData, { merge: true });
+    await setDoc(
+      profileRef,
+      profileData,
+      { merge: true }
+    );
 
     if (connectionId !== authConnectionId) return;
 
@@ -270,13 +290,15 @@ async function connectCloud(user) {
       email: user.email || "",
       photoURL: user.photoURL || "",
       phoneNumber: user.phoneNumber || "",
+
       providers: (user.providerData || []).map(
         provider => provider.providerId
       )
     };
 
-    // ANGONA ANATY APP
-    const ref = doc(
+    // 2. VAKIO NY ANGONA TALOHA AO AMIN'NY KAONTY
+
+    const personalRef = doc(
       db,
       COLLECTION,
       user.uid,
@@ -284,67 +306,138 @@ async function connectCloud(user) {
       DOCUMENT
     );
 
-    const snapshot = await getDoc(ref);
+    const personalSnapshot = await getDoc(personalRef);
 
     if (connectionId !== authConnectionId) return;
 
-    if (snapshot.exists()) {
-      const cloudData = snapshot.data().data || {};
+    if (personalSnapshot.exists()) {
+      const personalData = personalSnapshot.data().data;
 
-      applyingCloudData = true;
+      if (personalData) {
+        data = {
+          ...emptyData,
+          ...personalData
+        };
 
-      data = { ...emptyData, ...cloudData };
+        data.budgetLimits ||= [];
+        data.savingsGoals ||= [];
+      }
+    }
+
+    // 3. JEREO NY SHARED SPACE
+
+    const sharedRef = doc(
+      db,
+      SHARED_COLLECTION,
+      user.uid
+    );
+
+    const sharedSnapshot = await getDoc(sharedRef);
+
+    if (connectionId !== authConnectionId) return;
+
+    if (sharedSnapshot.exists()) {
+
+      // EFA MISY NY SHARED SPACE
+
+      const cloudData = sharedSnapshot.data().data || {};
+
+      data = {
+        ...emptyData,
+        ...cloudData
+      };
+
       data.budgetLimits ||= [];
       data.savingsGoals ||= [];
 
-      localStorage.setItem(STORE_KEY, JSON.stringify(data));
+      console.log("Shared Space efa misy.");
 
-      applyingCloudData = false;
     } else {
-      await setDoc(ref, {
-        data,
+
+      // MBOLA TSY MISY: MAMORONA HO AN'I CRECENT
+
+      await setDoc(sharedRef, {
+        ownerUid: user.uid,
+        memberUids: [user.uid],
+        data: data,
+        createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
       });
+
+      console.log("Shared Space vaovao noforonina.");
     }
 
     if (connectionId !== authConnectionId) return;
+
+    // 4. TEHIRIZO AO AMIN'NY TELEPHONE
+
+    applyingCloudData = true;
+
+    try {
+      localStorage.setItem(
+        STORE_KEY,
+        JSON.stringify(data)
+      );
+    } finally {
+      applyingCloudData = false;
+    }
+
+    // 5. VITA NY FIFANDRAISANA
 
     cloudReady = true;
 
     applyTheme();
     render();
 
-    toast("Firebase mifandray soa aman-tsara ❤️");
+    toast("Shared Space mifandray soa aman-tsara ❤️");
+
+    // 6. AUTOMATIC SYNCHRONISATION
 
     cloudUnsubscribe = onSnapshot(
-      ref,
+      sharedRef,
+
       snapshot => {
         if (connectionId !== authConnectionId) return;
         if (!snapshot.exists()) return;
 
         const cloudData = snapshot.data().data;
+
         if (!cloudData) return;
 
         applyingCloudData = true;
 
-        data = { ...emptyData, ...cloudData };
-        data.budgetLimits ||= [];
-        data.savingsGoals ||= [];
-
         try {
-          localStorage.setItem(STORE_KEY, JSON.stringify(data));
+          data = {
+            ...emptyData,
+            ...cloudData
+          };
+
+          data.budgetLimits ||= [];
+          data.savingsGoals ||= [];
+
+          localStorage.setItem(
+            STORE_KEY,
+            JSON.stringify(data)
+          );
+
         } catch (error) {
           console.warn("Local storage:", error);
-        }
 
-        applyingCloudData = false;
+        } finally {
+          applyingCloudData = false;
+        }
 
         applyTheme();
         render();
       },
+
       error => {
         console.error("Cloud listener:", error);
-        toast("Nisy olana tamin'ny synchronisation.");
+
+        toast(
+          "Nisy olana tamin'ny synchronisation: " +
+          (error.code || "unknown")
+        );
       }
     );
 
@@ -355,88 +448,16 @@ async function connectCloud(user) {
 
     if (connectionId !== authConnectionId) return;
 
-    toast("Tsy afaka mifandray amin'ny Firebase.");
-    render();
-  }
-} {
-  if (cloudUnsubscribe) {
-    cloudUnsubscribe();
-    cloudUnsubscribe = null;
-  }
+    const errorCode = error.code || "unknown";
+    const errorMessage = error.message || "Tsy fantatra ny antony";
 
-  currentUser = user;
-  cloudReady = false;
+    console.error("FIREBASE ERROR CODE:", errorCode);
+    console.error("FIREBASE ERROR MESSAGE:", errorMessage);
 
-  if (!user) {
-    toast("Tsy mbola tafiditra ny kaonty. Mode local.");
-    render();
-    return;
-  }
+    cloudReady = false;
 
-  try {
-    const ref = doc(
-      db,
-      COLLECTION,
-      user.uid,
-      "appData",
-      DOCUMENT
-    );
+    toast("Firebase: " + errorCode);
 
-    const snapshot = await getDoc(ref);
-
-    if (snapshot.exists()) {
-      const cloudData = snapshot.data().data;
-
-      applyingCloudData = true;
-      data = { ...emptyData, ...cloudData };
-      data.budgetLimits ||= [];
-      data.savingsGoals ||= [];
-
-      localStorage.setItem(STORE_KEY, JSON.stringify(data));
-      applyingCloudData = false;
-    } else {
-      await setDoc(ref, {
-        data: data,
-        updatedAt: serverTimestamp()
-      });
-    }
-
-    cloudReady = true;
-    applyTheme();
-    render();
-
-    toast("Firebase mifandray soa aman-tsara ❤️");
-
-    cloudUnsubscribe = onSnapshot(ref, snapshot => {
-      if (!snapshot.exists()) return;
-
-      const cloud = snapshot.data().data;
-      if (!cloud) return;
-
-      applyingCloudData = true;
-      data = { ...emptyData, ...cloud };
-      data.budgetLimits ||= [];
-      data.savingsGoals ||= [];
-
-      try {
-        localStorage.setItem(STORE_KEY, JSON.stringify(data));
-      } catch (error) {
-        console.warn(error);
-      }
-
-      applyingCloudData = false;
-      applyTheme();
-      render();
-
-    }, error => {
-      console.error("Cloud listener:", error);
-      toast("Nisy olana tamin'ny synchronisation.");
-    });
-
-  } catch (error) {
-    applyingCloudData = false;
-    console.error("Firebase connection:", error);
-    toast("Tsy afaka mifandray amin'ny Firebase.");
     render();
   }
 }
@@ -533,6 +554,7 @@ function monthLabel(monthValue) {
   if (!monthValue) return "";
 
   const [year, month] = monthValue.split("-").map(Number);
+
   return new Date(year, month - 1, 1).toLocaleDateString("fr-FR", {
     month: "long",
     year: "numeric"
@@ -551,6 +573,7 @@ function applyTheme() {
   document.body.classList.toggle("dark", !!data.dark);
 
   const button = $("#themeBtn");
+
   if (button) {
     button.textContent = data.dark ? "☀" : "☾";
   }
@@ -558,6 +581,7 @@ function applyTheme() {
 
 function toggleTheme() {
   data.dark = !data.dark;
+
   saveData();
   applyTheme();
 }
@@ -603,9 +627,11 @@ function render() {
   }
 
   const page = pages[currentPage];
+
   if (!page) return;
 
   const main = $("#main");
+
   if (!main) return;
 
   main.innerHTML = `
@@ -638,6 +664,7 @@ function render() {
 
 function renderHome() {
   const main = $("#main");
+
   if (!main) return;
 
   main.innerHTML = `
@@ -789,6 +816,7 @@ function renderHome() {
 
 function renderPageContent() {
   const el = $("#pageContent");
+
   if (!el) return;
 
   if (currentPage === "calendar") {
@@ -812,6 +840,7 @@ function renderPageContent() {
   }
 
   const config = configs[currentPage];
+
   if (!config) return;
 
   const arr = data[config.key];
@@ -878,9 +907,11 @@ function renderPageContent() {
   $$("[data-done]", el).forEach(button => {
     button.addEventListener("click", () => {
       const item = arr[Number(button.dataset.done)];
+
       if (!item) return;
 
       item.done = !item.done;
+
       saveData();
       renderPageContent();
 
@@ -899,8 +930,10 @@ function renderPageContent() {
       if (!confirm("Fafao ve ity zavatra ity?")) return;
 
       arr.splice(Number(button.dataset.delete), 1);
+
       saveData();
       renderPageContent();
+
       toast("Voafafa.");
     });
   });
@@ -911,8 +944,6 @@ function renderPageContent() {
 // ==============================
 
 function getBudgetScope(item) {
-  // Transactions taloha tsy mbola nisy scope:
-  // tazonina ao amin'ny Budget commun.
   return item.scope || "commun";
 }
 
@@ -972,20 +1003,27 @@ function renderBudget(el) {
   const balance = incoming - outgoing;
 
   const goals = getSavingsGoals();
+
   const totalSaved = goals.reduce((sum, goal) =>
     sum + Number(goal.saved || 0), 0
   );
 
   const limits = getBudgetLimits();
   const categoryTotals = budgetCategoryTotals(entries);
-  const maxCategory = Math.max(1, ...categoryTotals.map(x => x[1]));
+
+  const maxCategory = Math.max(
+    1,
+    ...categoryTotals.map(x => x[1])
+  );
 
   const lastMonths = [];
 
   for (let i = 5; i >= 0; i--) {
     const [year, month] = budgetMonth.split("-").map(Number);
     const date = new Date(year, month - 1 - i, 1);
-    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+
+    const key =
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 
     lastMonths.push({
       key,
@@ -1260,6 +1298,7 @@ function renderBudget(el) {
 
   $("#budgetMonth", el).addEventListener("change", event => {
     if (!event.target.value) return;
+
     budgetMonth = event.target.value;
     renderBudget(el);
   });
@@ -1269,9 +1308,13 @@ function renderBudget(el) {
 
   $("#budgetSearch", el).addEventListener("input", event => {
     budgetSearch = event.target.value;
+
     const position = event.target.selectionStart;
+
     renderBudget(el);
+
     const input = $("#budgetSearch", el);
+
     input.focus();
     input.setSelectionRange(position, position);
   });
@@ -1292,8 +1335,10 @@ function renderBudget(el) {
       if (!confirm("Fafao ve ity transaction ity?")) return;
 
       data.budget.splice(Number(button.dataset.budgetDelete), 1);
+
       saveData();
       renderBudget(el);
+
       toast("Voafafa ny transaction.");
     });
   });
@@ -1308,6 +1353,7 @@ function renderBudget(el) {
 
       saveData();
       renderBudget(el);
+
       toast("Voafafa ny plafond.");
     });
   });
@@ -1322,6 +1368,7 @@ function renderBudget(el) {
 
       saveData();
       renderBudget(el);
+
       toast("Voafafa ny tanjona.");
     });
   });
@@ -1335,6 +1382,7 @@ function renderBudget(el) {
       if (!goal) return;
 
       const amount = prompt("Ohatrinona ny vola ampiana amin'ny tahiry (Ar)?");
+
       if (amount === null) return;
 
       const value = Number(amount);
@@ -1347,6 +1395,7 @@ function renderBudget(el) {
 
       saveData();
       renderBudget(el);
+
       toast("Nampiana ny tahiry ❤️");
     });
   });
@@ -1361,12 +1410,15 @@ function addBudgetLimit() {
   if (category === null) return;
 
   const cleanCategory = category.trim();
+
   if (!cleanCategory) return toast("Ampidiro ny catégorie.");
 
   const amount = prompt("Fetra isam-bolana (Ar):");
+
   if (amount === null) return;
 
   const value = Number(amount);
+
   if (!Number.isFinite(value) || value <= 0) {
     return toast("Ampidiro vola marina mihoatra ny aotra.");
   }
@@ -1391,19 +1443,23 @@ function addBudgetLimit() {
 
   saveData();
   renderPageContent();
+
   toast("Voatahiry ny plafond.");
 }
 
 function addSavingsGoal() {
   const title = prompt("Inona ny tanjona hotratrarina?");
+
   if (title === null) return;
 
   if (!title.trim()) return toast("Ampidiro ny anaran'ny tanjona.");
 
   const target = prompt("Ohatrinona ny vola kendrena (Ar)?");
+
   if (target === null) return;
 
   const value = Number(target);
+
   if (!Number.isFinite(value) || value <= 0) {
     return toast("Ampidiro vola marina mihoatra ny aotra.");
   }
@@ -1419,6 +1475,7 @@ function addSavingsGoal() {
 
   saveData();
   renderPageContent();
+
   toast("Voatahiry ny tanjona épargne ❤️");
 }
 
@@ -1455,6 +1512,7 @@ function shiftCalendar(amount) {
     );
   } else {
     const days = calendarView === "three" ? 3 : 7;
+
     calendarDate = new Date(
       calendarDate.getFullYear(),
       calendarDate.getMonth(),
@@ -1465,6 +1523,7 @@ function shiftCalendar(amount) {
   selectedCalendarDate = localDateString(calendarDate);
 
   const el = $("#pageContent");
+
   if (el) renderCalendar(el);
 }
 
@@ -1500,6 +1559,7 @@ function renderCalendar(el) {
 
     for (let day = 1; day <= daysInMonth; day++) {
       const date = localDateString(new Date(year, month, day));
+
       days.push({ date, day });
     }
 
@@ -1513,6 +1573,7 @@ function renderCalendar(el) {
     }
 
     const end = new Date(start);
+
     end.setDate(end.getDate() + count - 1);
 
     heading =
@@ -1529,6 +1590,7 @@ function renderCalendar(el) {
 
     for (let i = 0; i < count; i++) {
       const d = new Date(start);
+
       d.setDate(start.getDate() + i);
 
       days.push({
@@ -1661,6 +1723,7 @@ function renderCalendar(el) {
   $("#calendarToday", el).addEventListener("click", () => {
     calendarDate = new Date();
     selectedCalendarDate = localDateString(new Date());
+
     renderCalendar(el);
   });
 
@@ -1678,6 +1741,7 @@ function renderCalendar(el) {
     button.addEventListener("click", () => {
       selectedCalendarDate = button.dataset.calendarDate;
       calendarDate = new Date(selectedCalendarDate + "T00:00:00");
+
       renderCalendar(el);
     });
   });
@@ -1685,6 +1749,7 @@ function renderCalendar(el) {
   $$("[data-calendar-edit]", el).forEach(button => {
     button.addEventListener("click", () => {
       const [page, index] = button.dataset.calendarEdit.split(":");
+
       openEdit(page, Number(index));
     });
   });
@@ -1708,6 +1773,7 @@ function fieldOptionLabel(option) {
   if (option === "commun") return "Budget commun";
   if (option === "crecent") return "Crecent";
   if (option === "tantely") return "Tantely";
+
   return option;
 }
 
@@ -1769,6 +1835,7 @@ function openEdit(page, index) {
 
     for (const [id] of config.fields) {
       const input = $(`#f_${id}`);
+
       updated[id] = input ? input.value.trim() : "";
     }
 
@@ -1841,6 +1908,7 @@ function renderCouple(el) {
 
   $("#saveNote").addEventListener("click", () => {
     const text = $("#coupleNote").value.trim();
+
     if (!text) return toast("Fenoy aloha ny hafatra.");
 
     data.notes.unshift({
@@ -1850,6 +1918,7 @@ function renderCouple(el) {
 
     saveData();
     renderPageContent();
+
     toast("Voatahiry ❤️");
   });
 
@@ -1857,15 +1926,22 @@ function renderCouple(el) {
     button.addEventListener("click", () => {
       const index = Number(button.dataset.editNote);
       const note = data.notes[index];
+
       if (!note) return;
 
       const updated = prompt("Ovay ny hafatra:", note.text);
+
       if (updated === null) return;
-      if (!updated.trim()) return toast("Tsy azo avela ho foana ny hafatra.");
+
+      if (!updated.trim()) {
+        return toast("Tsy azo avela ho foana ny hafatra.");
+      }
 
       note.text = updated.trim();
+
       saveData();
       renderPageContent();
+
       toast("Voatahiry ny fanovana ❤️");
     });
   });
@@ -1873,8 +1949,10 @@ function renderCouple(el) {
   $$("[data-delete-note]", el).forEach(button => {
     button.addEventListener("click", () => {
       data.notes.splice(Number(button.dataset.deleteNote), 1);
+
       saveData();
       renderPageContent();
+
       toast("Voafafa ny hafatra.");
     });
   });
@@ -1886,10 +1964,23 @@ function renderCouple(el) {
 
 function renderAccounts(el) {
   const providerNames = {
-  "google.com": "Google",
-  "phone": "Téléphone",
-  "password": "Email / Mot de passe"
-};
+    "google.com": "Google",
+    "phone": "Téléphone",
+    "password": "Email / Mot de passe"
+  };
+
+  const providers = currentUser
+    ? (currentUser.providerData || [])
+        .map(provider => providerNames[provider.providerId] || provider.providerId)
+        .join(", ")
+    : "";
+
+  const connectionStatus = cloudReady
+    ? "Firebase: mifandray ✅"
+    : currentUser
+      ? "Firebase: mbola mampifandray..."
+      : "Firebase: tsy mbola tafiditra";
+
   el.innerHTML = `
     <div class="two-col">
       <article class="panel">
@@ -1900,9 +1991,19 @@ function renderAccounts(el) {
           rehefa tafiditra amin'ny kaonty.
         </p>
 
-        <p class="row-meta">
-          ${currentUser ? "Firebase: mifandray" : "Firebase: tsy mbola tafiditra"}
+        <p class="row-meta" id="firebaseStatus">
+          ${connectionStatus}
         </p>
+
+        ${currentUser ? `
+          <p class="row-meta">
+            Kaonty: ${esc(currentUser.email || currentUser.displayName || "Google")}
+          </p>
+
+          <p class="row-meta">
+            Fomba fidirana: ${esc(providers || "Tsy fantatra")}
+          </p>
+        ` : ""}
 
         <button class="btn btn-primary" id="exportBtn">
           Misintona sauvegarde (JSON)
@@ -1953,6 +2054,7 @@ function renderAccounts(el) {
       a.remove();
 
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+
       toast("Vita ny sauvegarde.");
 
     } catch (error) {
@@ -1964,6 +2066,7 @@ function renderAccounts(el) {
   $("#importFile").addEventListener("change", async event => {
     try {
       const file = event.target.files[0];
+
       if (!file) return;
 
       const obj = JSON.parse(await file.text());
@@ -1973,6 +2076,7 @@ function renderAccounts(el) {
       }
 
       data = { ...emptyData, ...obj };
+
       data.budgetLimits ||= [];
       data.savingsGoals ||= [];
 
@@ -2011,6 +2115,7 @@ function renderAccounts(el) {
     saveData();
     applyTheme();
     go("home");
+
     toast("Voafafa ny angona.");
   });
 }
@@ -2021,6 +2126,7 @@ function renderAccounts(el) {
 
 function openAdd(page, presetDate = "") {
   const config = configs[page];
+
   if (!config) return;
 
   const dialog = $("#itemDialog");
@@ -2067,17 +2173,20 @@ function openAdd(page, presetDate = "") {
 
   if (presetDate) {
     const dateInput = fieldsBox.querySelector('input[name="date"]');
+
     if (dateInput) dateInput.value = presetDate;
   }
 
   if (page === "budget") {
     const dateInput = fieldsBox.querySelector('input[name="date"]');
+
     if (dateInput) dateInput.value = localDateString(new Date());
   }
 
   openDialog(dialog);
 
   const saveButton = $("#saveItemBtn");
+
   if (!saveButton) return;
 
   saveButton.onclick = event => {
@@ -2087,6 +2196,7 @@ function openAdd(page, presetDate = "") {
 
     for (const [id] of config.fields) {
       const input = $(`#f_${id}`);
+
       item[id] = input ? input.value.trim() : "";
     }
 
@@ -2158,7 +2268,10 @@ function init() {
 
   $("#itemDialog")?.addEventListener("click", event => {
     const dialog = $("#itemDialog");
-    if (event.target === dialog) closeDialog(dialog);
+
+    if (event.target === dialog) {
+      closeDialog(dialog);
+    }
   });
 
   applyTheme();

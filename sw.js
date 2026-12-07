@@ -1,20 +1,20 @@
 
-const CACHE_NAME = "crecent-tantely-v2";
+const CACHE_NAME = "crecent-tantely-v3";
 
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./app.js",
+  "./auth.js",
+  "./firebase.js",
   "./manifest.json",
-  "./images/icon-192.png",
-  "./images/icon-512.png"
+  "./icon-192.png",
+  "./icon-512.png"
 ];
 
 // Mametraka ny version vaovao
 self.addEventListener("install", event => {
-  self.skipWaiting();
-
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
@@ -32,6 +32,8 @@ self.addEventListener("install", event => {
           console.log("Tsy voatahiry:", asset);
         }
       }
+
+      await self.skipWaiting();
     })()
   );
 });
@@ -81,9 +83,15 @@ self.addEventListener("fetch", event => {
           return await caches.match("./index.html");
         }
 
-        return new Response("Tsy misy connexion Internet.", {
-          status: 503
-        });
+        return new Response(
+          "Tsy misy connexion Internet.",
+          {
+            status: 503,
+            headers: {
+              "Content-Type": "text/plain; charset=utf-8"
+            }
+          }
+        );
       }
     })()
   );
